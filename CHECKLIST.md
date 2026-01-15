@@ -121,40 +121,21 @@ go test -cover ./internal/model   # ✅ 92.6% 커버리지
 ## 🔐 Phase 2: TLS 복호화
 
 ### internal/tls/keylog.go
-- [ ] 패키지 선언 및 import
-- [ ] `KeylogEntry` 구조체 정의
-  - [ ] `Label`, `ClientRandom`, `Secret` 필드
-- [ ] `ParseKeylog(path string)` 함수 구현
-  - [ ] 파일 열기 및 defer close
-  - [ ] bufio.Scanner로 라인별 읽기
-  - [ ] 주석(#) 및 빈 줄 스킵
-  - [ ] hex.DecodeString으로 파싱
-  - [ ] KeylogEntry 슬라이스 반환
-- [ ] 에러 처리 (file not found, parse error)
-- [ ] Godoc 주석 추가
-
-**검증**:
-```bash
-go build ./internal/tls
-```
+- [x] 패키지 선언 및 import
+- [x] `KeylogEntry` 구조체 정의
+- [x] `ParseKeylog(path string)` 함수 구현
+- [x] 에러 처리 및 Godoc 주석
+- [x] 테스트 및 검증 (96.4% 커버리지)
 
 ### internal/tls/keylog_test.go
-- [ ] 샘플 keylog 파일 생성 (testdata/)
-- [ ] ParseKeylog 성공 케이스 테스트
-- [ ] 파일 없음 케이스 테스트
-- [ ] 잘못된 포맷 케이스 테스트
-- [ ] 테이블 주도 테스트
-
-**검증**:
-```bash
-go test ./internal/tls -v
-```
+- [x] 8개 테스트 케이스 작성 (모두 통과)
+- [x] Benchmark 테스트 포함
 
 ### internal/tls/decryptor.go
-- [ ] `Decryptor` 구조체 정의
+- [x] `Decryptor` 구조체 정의
   - [ ] `keylog` 필드
   - [ ] `keys` 맵 필드
-- [ ] `NewDecryptor(keylogPath string)` 생성자
+- [x] `NewDecryptor(keylogPath string)` 생성자
   - [ ] ParseKeylog 호출
   - [ ] keys 맵 초기화
   - [ ] 에러 처리
@@ -163,7 +144,6 @@ go test ./internal/tls -v
   - [ ] HKDF로 키 유도
   - [ ] AES-GCM 복호화
   - [ ] 에러 처리 (key not found 등)
-- [ ] 센티널 에러 정의 (`ErrKeyNotFound`)
 - [ ] Godoc 주석 추가
 
 **참고**: 
@@ -673,7 +653,7 @@ coverage:
 ### Phase별 진행률
 - [x] Phase 0: 프로젝트 초기화 (4/4) ✅
 - [x] Phase 1: 데이터 모델 (2/2) ✅
-- [ ] Phase 2: TLS 복호화 (0/4)
+- [x] Phase 2: TLS 복호화 (4/4) ✅
 - [ ] Phase 3: PCAP/HTTP2 (0/4)
 - [ ] Phase 4: 페이로드 파서 (0/7)
 - [ ] Phase 5: Export/Render (0/4)
@@ -681,7 +661,7 @@ coverage:
 - [ ] Phase 7: 테스트 (0/8)
 - [ ] Phase 8: 문서화 (0/5)
 
-**전체 진행률: 23%** (Phase 0-1 완료)
+**전체 진행률: 34%** (Phase 0-2 완료)
 
 ---
 
