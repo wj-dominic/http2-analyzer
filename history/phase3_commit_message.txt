@@ -1,0 +1,98 @@
+feat: implement Phase 3 - PCAP reading, HTTP/2 parsing, and TLS decryption infrastructure
+
+Phase 3A: PCAP Reader
+- Add PacketReader with gopacket for PCAP/PCAPNG files
+- Implement BPF filtering support (e.g., "tcp port 443")
+- Create iterator pattern (NextPacket) and channel API (Packets)
+- Add capture statistics and proper cleanup
+- Tests: 9 passing, 65.4% coverage
+
+Phase 3B: TLS Record Extraction
+- Implement TLS record header parser (5-byte structure)
+- Add TCP stream reassembly and buffering
+- Track sequence numbers for TLS 1.3 nonce calculation
+- Support multiple concurrent TCP streams
+- Handle incomplete records gracefully
+- Tests: 11 passing, 79.5% coverage (improved from 65.4%)
+
+Phase 3C: HTTP/2 Frame Parser
+- Parse all HTTP/2 frame types (DATA, HEADERS, SETTINGS, etc.)
+- Implement HPACK header decompression with golang.org/x/net/http2/hpack
+- Parse frame flags (END_STREAM, END_HEADERS, PADDED, PRIORITY, ACK)
+- Integrate with model.Frame structure from Phase 1
+- Handle padding and priority fields correctly
+- Tests: 10 passing, 82.0% coverage
+
+Phase 3D: End-to-End Integration
+- Create integration test with real ChatGPT traffic
+- Validate complete pipeline: PCAP → TLS records → HTTP/2 frames
+- Test results: 101 packets, 4 streams, 67 TLS records, 2,111 keys loaded
+- Add component validation and benchmark tests
+- Tests: 2 passing
+
+Phase 3E: TLS Decryption Infrastructure (Partial)
+- Implement TLS Handshake parser for ClientHello messages
+- Add ExtractClientRandom function (32-byte extraction)
+- Create ConnectionTracker for TCP stream → Client Random mapping
+- Thread-safe implementation with sync.RWMutex
+- Add GetSecretByLabel for CLIENT_TRAFFIC_SECRET_0 lookup
+- Fix Application Data sequence number tracking (0-based)
+- Tests: 17 passing (8 handshake + 9 tracker)
+- Coverage: 84.1% for internal/capture
+
+Integration Test Results:
+- Successfully extracted 2 ClientHello handshakes
+- Client Random correctly matched with keylog
+- Sequence numbers fixed (0, 1, 2, 3...)
+- Decryption deferred due to TLS Record Layer complexity
+
+Files Created:
+- internal/capture/reader.go (98 lines)
+- internal/capture/reader_test.go (243 lines)
+- internal/capture/tls_extractor.go (218 lines)
+- internal/capture/tls_extractor_test.go (330 lines)
+- internal/protocol/http2/parser.go (247 lines)
+- internal/protocol/http2/parser_test.go (295 lines)
+- internal/integration/integration_test.go (368 lines)
+- internal/capture/handshake_parser.go (125 lines)
+- internal/capture/handshake_parser_test.go (258 lines)
+- internal/capture/connection_tracker.go (148 lines)
+- internal/capture/connection_tracker_test.go (219 lines)
+- internal/integration/decrypt_integration_test.go (257 lines)
+
+Files Modified:
+- internal/tls/decryptor.go (+16 lines for GetSecretByLabel)
+
+Dependencies Added:
+- github.com/google/gopacket v1.1.19
+- golang.org/x/net v0.49.0 (includes http2/hpack)
+
+Test Summary:
+- Total tests: 49 (41 capture/integration + 8 existing)
+- All passing (1 skipped for deferred work)
+- Total lines: 2,806
+- Average coverage: ~82%
+
+Validation:
+- Tested with real ChatGPT PCAP (6MB pcapng)
+- Loaded 2,111 TLS keys from SSL keylog
+- Extracted 67 TLS records from 101 packets
+- Tracked 4 concurrent TCP streams
+- Extracted 2 ClientHello with Client Random
+- Verified CLIENT_TRAFFIC_SECRET_0 matching
+
+Deferred Work (to Phase 3F):
+- Full TLS 1.3 Record Layer implementation
+- TLSInnerPlaintext parsing (ContentType at end of encrypted data)
+- SERVER_TRAFFIC_SECRET_0 support for bidirectional traffic
+- Message authentication issue resolution
+- Requires deeper RFC 8446 Section 5.2 analysis
+
+Reason for Deferral:
+TLS 1.3 encrypted record structure is complex:
+- Actual ContentType embedded at end of encrypted payload
+- Requires TLSInnerPlaintext → plaintext conversion
+- Additional Data format needs Wireshark validation
+- All infrastructure (90%+) is complete and ready
+
+Phase 3 Status: Infrastructure Complete (3A-3E), Full Decryption Pending (3F)

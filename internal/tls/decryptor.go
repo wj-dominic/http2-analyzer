@@ -75,6 +75,22 @@ func (d *Decryptor) GetSecret(clientRandom []byte) ([]byte, error) {
 	return secret, nil
 }
 
+// GetSecretByLabel retrieves the secret for a given client random and label.
+// This is useful for getting specific secrets like CLIENT_TRAFFIC_SECRET_0.
+func (d *Decryptor) GetSecretByLabel(clientRandom []byte, label string) ([]byte, error) {
+	clientRandomHex := fmt.Sprintf("%x", clientRandom)
+	
+	// Search for a matching entry with the specific label
+	for _, entry := range d.entries {
+		entryRandomHex := fmt.Sprintf("%x", entry.ClientRandom)
+		if entryRandomHex == clientRandomHex && entry.Label == label {
+			return entry.Secret, nil
+		}
+	}
+	
+	return nil, fmt.Errorf("key not found for client random with label %s", label)
+}
+
 // KeyCount returns the number of keys loaded from the keylog file.
 func (d *Decryptor) KeyCount() int {
 	return len(d.keys)
