@@ -1,0 +1,28 @@
+feat: initialize HTTP/2 analyzer project structure
+
+Phase 0: Project Initialization
+
+Set up the foundational project structure and development environment
+for the HTTP/2 packet analyzer tool.
+
+Changes:
+- Initialize Go module (github.com/wj-dominic/http2-analyzer)
+- Create directory structure following Go best practices
+  - cmd/http2-analyzer: CLI entry point
+  - internal/: private packages (model, capture, tls, protocol, parser, export, render)
+  - pkg/filter: reusable filter library
+  - testdata/: test data directory
+- Add .gitignore with appropriate exclusions
+- Create README.md with project overview and usage guide
+- Add Makefile for build automation (build, test, lint, coverage)
+- Configure golangci-lint (.golangci.yml) with comprehensive rules
+- Add MIT License
+
+Tech Stack:
+- Go 1.25.1
+- Build tools: Make, golangci-lint
+- Future dependencies: gopacket, D3.js, jsoniter
+
+Next Phase: Implement data models (Capture, Stream, Frame)
+
+Related: CHECKLIST.md, design/requirements.md
