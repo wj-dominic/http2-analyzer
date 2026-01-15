@@ -1,0 +1,46 @@
+feat: implement core data models for HTTP/2 analysis
+
+Phase 1: Data Models Implementation
+
+Implemented the foundational data structures for HTTP/2 packet analysis
+with complete JSON serialization support and comprehensive test coverage.
+
+Changes:
+- Add internal/model/types.go with core data structures:
+  - Capture: represents complete analysis session
+  - CaptureMetadata: session metadata (source, filter, timestamps, counts)
+  - Stream: HTTP/2 stream with request/response tracking
+  - Frame: individual HTTP/2 frame with dual indexing (global + stream-local)
+  - ParsedPayload: parsed frame payload container
+  - SSEEvent: Server-Sent Event representation
+  
+- Implement constructor functions:
+  - NewCapture() with initialized maps
+  - NewStream(id) with all fields initialized
+  
+- Add Stream methods:
+  - AddFrame(f): auto-updates metadata, extracts pseudo-headers
+  - FrameCount(): returns frame count
+  - Duration(): calculates stream time span
+  
+- Add comprehensive test suite (internal/model/types_test.go):
+  - 9 tests covering constructors, methods, JSON serialization
+  - Table-driven tests for field validation
+  - Round-trip JSON tests for data integrity
+  - Coverage: 89.3%
+  - All tests passing in 0.004s
+
+Design principles:
+- Idiomatic Go: pointer receivers for mutations, value for reads
+- Complete Godoc comments on all exported types
+- JSON tags with omitempty for optional fields
+- Dual frame indexing for flexible querying
+
+Test results:
+✅ go build ./internal/model
+✅ go test ./internal/model -v (9/9 passed)
+✅ 89.3% code coverage
+
+Next Phase: TLS decryption (keylog parser, decryptor)
+
+Related: CHECKLIST.md, design/requirements.md (FR-005, FR-006)

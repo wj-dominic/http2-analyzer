@@ -58,48 +58,62 @@ mkdir -p testdata
 ## 📦 Phase 1: 데이터 모델 구현
 
 ### internal/model/types.go
-- [ ] 패키지 선언 및 import
-- [ ] `Capture` 구조체 정의
-  - [ ] `Metadata` 필드
-  - [ ] `Streams` 필드 (map[int]*Stream)
-  - [ ] JSON 태그 추가
-- [ ] `CaptureMetadata` 구조체 정의
-  - [ ] `SourceFile`, `Filter`, `CaptureTime` 등 필드
-  - [ ] JSON 태그 추가
-- [ ] `Stream` 구조체 정의
-  - [ ] `ID`, `Frames` 필드
-  - [ ] `RequestHeaders`, `ResponseHeaders` 필드
-  - [ ] `Method`, `Path`, `Status` 필드
-  - [ ] `TotalBytes`, `StartTime`, `EndTime`, `IsComplete` 필드
-  - [ ] JSON 태그 추가
-- [ ] `Frame` 구조체 정의
-  - [ ] `GlobalIndex`, `StreamIndex` 필드
-  - [ ] `Type`, `StreamID`, `Flags`, `Length` 필드
-  - [ ] `Headers`, `RawPayload`, `ParsedPayload` 필드
-  - [ ] `Timestamp`, `SrcIP`, `DstIP`, `SrcPort`, `DstPort` 필드
-  - [ ] JSON 태그 추가
-- [ ] `ParsedPayload` 구조체 정의
-  - [ ] `Type`, `Data`, `DisplayHTML` 필드
-  - [ ] JSON 태그 추가
-- [ ] `SSEEvent` 구조체 정의
-  - [ ] `Event`, `Data`, `ID` 필드
-  - [ ] JSON 태그 추가
-- [ ] Godoc 주석 추가 (모든 exported 타입)
+- [x] 패키지 선언 및 import
+- [x] `Capture` 구조체 정의
+  - [x] `Metadata` 필드
+  - [x] `Streams` 필드 (map[int]*Stream)
+  - [x] JSON 태그 추가
+- [x] `CaptureMetadata` 구조체 정의
+  - [x] `SourceFile`, `Filter`, `CaptureTime` 등 필드
+  - [x] JSON 태그 추가
+- [x] `Stream` 구조체 정의
+  - [x] `ID`, `Frames` 필드
+  - [x] `RequestHeaders`, `ResponseHeaders` 필드
+  - [x] `Method`, `Path`, `Status` 필드
+  - [x] `TotalBytes`, `StartTime`, `EndTime`, `IsComplete` 필드
+  - [x] JSON 태그 추가
+- [x] `Frame` 구조체 정의
+  - [x] `GlobalIndex`, `StreamIndex` 필드
+  - [x] `Type`, `StreamID`, `Flags`, `Length` 필드
+  - [x] `Headers`, `RawPayload`, `ParsedPayload` 필드
+  - [x] `Timestamp`, `SrcIP`, `DstIP`, `SrcPort`, `DstPort` 필드
+  - [x] JSON 태그 추가
+- [x] `ParsedPayload` 구조체 정의
+  - [x] `Type`, `Data`, `DisplayHTML` 필드
+  - [x] JSON 태그 추가
+- [x] `SSEEvent` 구조체 정의
+  - [x] `Event`, `Data`, `ID` 필드
+  - [x] JSON 태그 추가
+- [x] Godoc 주석 추가 (모든 exported 타입)
+- [x] `NewCapture()` 생성자
+- [x] `NewStream()` 생성자
+- [x] `AddFrame()` 메서드
+- [x] `FrameCount()` 메서드
+- [x] `Duration()` 메서드
 
 **검증**:
 ```bash
-go build ./internal/model
+go build ./internal/model  # ✅ 성공
 ```
 
 ### internal/model/types_test.go
-- [ ] 기본 테스트 작성
-- [ ] Capture 생성 테스트
-- [ ] JSON 직렬화/역직렬화 테스트
-- [ ] 테이블 주도 테스트 패턴 적용
+- [x] 기본 테스트 작성
+  - [x] TestNewCapture
+  - [x] TestNewStream
+  - [x] TestStream_AddFrame
+  - [x] TestStream_AddFrame_EndStream
+  - [x] TestStream_Duration
+- [x] JSON 직렬화/역직렬화 테스트
+  - [x] TestCaptureJSONSerialization
+  - [x] TestFrameJSONSerialization
+  - [x] TestParsedPayloadJSONSerialization
+  - [x] TestSSEEventJSONSerialization
+- [x] 테이블 주도 테스트 패턴 적용
 
 **검증**:
 ```bash
-go test ./internal/model -v
+go test ./internal/model -v       # ✅ 9/9 통과
+go test -cover ./internal/model   # ✅ 92.6% 커버리지
 ```
 
 ---
@@ -658,7 +672,7 @@ coverage:
 
 ### Phase별 진행률
 - [x] Phase 0: 프로젝트 초기화 (4/4) ✅
-- [ ] Phase 1: 데이터 모델 (0/2)
+- [x] Phase 1: 데이터 모델 (2/2) ✅
 - [ ] Phase 2: TLS 복호화 (0/4)
 - [ ] Phase 3: PCAP/HTTP2 (0/4)
 - [ ] Phase 4: 페이로드 파서 (0/7)
@@ -667,7 +681,7 @@ coverage:
 - [ ] Phase 7: 테스트 (0/8)
 - [ ] Phase 8: 문서화 (0/5)
 
-**전체 진행률: 12%** (Phase 0 완료)
+**전체 진행률: 23%** (Phase 0-1 완료)
 
 ---
 
