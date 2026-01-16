@@ -1,0 +1,20 @@
+feat: add frame metadata and numeric stream sorting
+
+Added packet metadata capture to the extraction pipeline. Now HTTP/2 frames
+include accurate timestamps, source/destination IPs, and ports from the
+original PCAP packets. This enables the D3.js timeline visualization to
+function correctly.
+
+Also improved JSON export to sort streams numerically by ID (e.g., 0, 1, 3, 5...)
+instead of lexicographically (0, 1, 101...). This makes the output JSON and
+HTML reports much easier to read.
+
+Changes:
+- cmd/http2-analyzer: Extract packet timestamp & network flow info
+- cmd/http2-analyzer: Populate Frame struct with metadata
+- internal/export: Manually construct JSON to ensure numeric stream ID sorting
+
+Result:
+- Timeline visualization works with real timestamps
+- Frames can be traced back to specific TCP connections
+- JSON output is deterministically sorted by Stream ID

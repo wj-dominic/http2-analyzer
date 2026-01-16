@@ -2,17 +2,22 @@
 package export
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"os"
+	"sort"
 
 	jsoniter "github.com/json-iterator/go"
 	"github.com/wj-dominic/http2-analyzer/internal/model"
 )
 
-// json is a jsoniter instance configured for compatibility with standard library.
+// jsoniterAPI is a jsoniter instance configured for compatibility with standard library.
 // We use jsoniter for better performance compared to encoding/json.
-var json = jsoniter.ConfigCompatibleWithStandardLibrary
+var jsoniterAPI = jsoniter.ConfigCompatibleWithStandardLibrary
 
 // SaveJSON saves a Capture to a JSON file with pretty-printed formatting.
+// Streams are sorted by ID in numeric order for consistent output.
 // The file will be created if it doesn't exist, or overwritten if it does.
 //
 // Parameters:
@@ -37,12 +42,48 @@ func SaveJSON(capture *model.Capture, path string) error {
 	}
 	defer file.Close()
 
-	// Create encoder with pretty-print indentation
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
+	// Sort stream IDs numerically
+	var ids []int
+	for id := range capture.Streams {
+		ids = append(ids, id)
+	}
+	sort.Ints(ids)
 
-	// Encode the capture structure
-	return encoder.Encode(capture)
+	// Manually build JSON to ensure stream order
+	var buf bytes.Buffer
+	buf.WriteString("{\n")
+
+	// Write metadata
+	buf.WriteString("  \"metadata\": ")
+	metadataJSON, err := json.MarshalIndent(capture.Metadata, "  ", "  ")
+	if err != nil {
+		return err
+	}
+	buf.Write(metadataJSON)
+	buf.WriteString(",\n")
+
+	// Write streams in sorted order
+	buf.WriteString("  \"streams\": {\n")
+	for i, id := range ids {
+		stream := capture.Streams[id]
+		streamJSON, err := json.MarshalIndent(stream, "    ", "  ")
+		if err != nil {
+			return err
+		}
+
+		buf.WriteString(fmt.Sprintf("    \"%d\": ", id))
+		buf.Write(streamJSON)
+		if i < len(ids)-1 {
+			buf.WriteString(",")
+		}
+		buf.WriteString("\n")
+	}
+	buf.WriteString("  }\n")
+	buf.WriteString("}\n")
+
+	// Write to file
+	_, err = file.Write(buf.Bytes())
+	return err
 }
 
 // LoadJSON loads a Capture from a JSON file.
@@ -70,7 +111,7 @@ func LoadJSON(path string) (*model.Capture, error) {
 	defer file.Close()
 
 	// Create decoder
-	decoder := json.NewDecoder(file)
+	decoder := jsoniterAPI.NewDecoder(file)
 
 	// Decode into Capture structure
 	var capture model.Capture

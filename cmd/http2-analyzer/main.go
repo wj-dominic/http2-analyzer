@@ -201,6 +201,9 @@ func runExtract(args []string) error {
 				packetCount, tlsRecordCount, decryptedCount, captureData.Metadata.TotalFrames)
 		}
 
+		// Extract packet metadata (for frame metadata)
+		packetTimestamp := packet.Metadata().Timestamp
+
 		// Extract TCP layer
 		tcpLayer := packet.Layer(layers.LayerTypeTCP)
 		if tcpLayer == nil {
@@ -217,12 +220,17 @@ func runExtract(args []string) error {
 			continue
 		}
 
-		// Create TCP stream key
+		// Create TCP stream key and extract network info
+		srcIP := networkLayer.NetworkFlow().Src().String()
+		dstIP := networkLayer.NetworkFlow().Dst().String()
+		srcPort := uint16(tcp.SrcPort)
+		dstPort := uint16(tcp.DstPort)
+
 		streamKey := capture.TCPStreamKey{
-			SrcIP:   networkLayer.NetworkFlow().Src().String(),
-			SrcPort: uint16(tcp.SrcPort),
-			DstIP:   networkLayer.NetworkFlow().Dst().String(),
-			DstPort: uint16(tcp.DstPort),
+			SrcIP:   srcIP,
+			SrcPort: srcPort,
+			DstIP:   dstIP,
+			DstPort: dstPort,
 		}
 
 		// Extract TLS records from TCP payload
@@ -364,7 +372,7 @@ func runExtract(args []string) error {
 				continue
 			}
 
-			// Add frames to streams
+			// Add frames to streams with metadata
 			for _, frame := range frames {
 				streamID := frame.StreamID
 				stream, exists := captureData.Streams[streamID]
@@ -372,6 +380,13 @@ func runExtract(args []string) error {
 					stream = model.NewStream(streamID)
 					captureData.Streams[streamID] = stream
 				}
+
+				// Set frame metadata from packet
+				frame.Timestamp = packetTimestamp
+				frame.SrcIP = srcIP
+				frame.DstIP = dstIP
+				frame.SrcPort = int(srcPort)
+				frame.DstPort = int(dstPort)
 
 				// Parse payload
 				if len(frame.RawPayload) > 0 {

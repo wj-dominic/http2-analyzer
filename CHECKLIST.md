@@ -692,7 +692,7 @@ coverage:
 - ✅ Render command: JSON → HTML (interactive report)
 - ✅ Validate command: Statistics and validation
 - ✅ Full end-to-end pipeline working
-- ⚠️  Known issues: Frame metadata missing (defer to Phase 7)
+- ✅ Frame metadata populated (Timeline works)
 
 **Phase 5 완료**:
 - ✅ JSON Export/Import (SaveJSON, LoadJSON)
