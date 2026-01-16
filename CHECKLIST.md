@@ -373,75 +373,75 @@ go test -cover ./internal/parser  # ✅ 77.5% 커버리지
 ## 📤 Phase 5: Export 및 Render
 
 ### 의존성 설치
-- [ ] `go get github.com/json-iterator/go`
+- [x] `go get github.com/json-iterator/go`
 
 ### internal/export/json.go
-- [ ] 패키지 선언 및 import (jsoniter)
-- [ ] `var json = jsoniter.ConfigCompatibleWithStandardLibrary`
-- [ ] `SaveJSON(capture *model.Capture, path string)` 함수
-  - [ ] 파일 생성
-  - [ ] Encoder 생성 (SetIndent)
-  - [ ] Encode
-  - [ ] 에러 처리
-- [ ] `LoadJSON(path string)` 함수
-  - [ ] 파일 열기
-  - [ ] Decoder 생성
-  - [ ] Decode
-  - [ ] 에러 처리
-- [ ] Godoc 주석 추가
+- [x] 패키지 선언 및 import (jsoniter)
+- [x] `var json = jsoniter.ConfigCompatibleWithStandardLibrary`
+- [x] `SaveJSON(capture *model.Capture, path string)` 함수
+  - [x] 파일 생성
+  - [x] Encoder 생성 (SetIndent)
+  - [x] Encode
+  - [x] 에러 처리
+- [x] `LoadJSON(path string)` 함수
+  - [x] 파일 열기
+  - [x] Decoder 생성
+  - [x] Decode
+  - [x] 에러 처리
+- [x] Godoc 주석 추가
 
 ### internal/export/json_test.go
-- [ ] SaveJSON 테스트
-- [ ] LoadJSON 테스트
-- [ ] 왕복 테스트 (Save → Load)
+- [x] SaveJSON 테스트
+- [x] LoadJSON 테스트
+- [x] 왕복 테스트 (Save → Load)
 
 ### internal/render/html.go
-- [ ] 패키지 선언 및 import (html/template)
-- [ ] `RenderConfig` 구조체 정의
-  - [ ] `HTMLPath`, `JSONPath` 필드
-- [ ] `GenerateHTML(config RenderConfig)` 함수
-  - [ ] 템플릿 파일 파싱
-  - [ ] HTML 파일 생성
-  - [ ] JSON 상대 경로 계산 (filepath.Rel)
-  - [ ] 템플릿 실행
-  - [ ] 에러 처리
-- [ ] Godoc 주석 추가
+- [x] 패키지 선언 및 import (html/template)
+- [x] `RenderConfig` 구조체 정의
+  - [x] `HTMLPath`, `JSONPath` 필드
+- [x] `GenerateHTML(config RenderConfig)` 함수
+  - [x] 템플릿 파일 파싱
+  - [x] HTML 파일 생성
+  - [x] JSON 상대 경로 계산 (filepath.Rel)
+  - [x] 템플릿 실행
+  - [x] 에러 처리
+- [x] Godoc 주석 추가
 
 ### internal/render/templates/report.html.tmpl
-- [ ] HTML 기본 구조
-  - [ ] `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`
-  - [ ] D3.js CDN 로드
-  - [ ] CSS 스타일 정의
-- [ ] 레이아웃 구조
-  - [ ] `.container` (flexbox)
-  - [ ] `.sidebar` (Stream 목록)
-  - [ ] `.main` (타임라인 + 상세)
-- [ ] CSS 스타일
-  - [ ] 사이드바 스타일
-  - [ ] 필터 바 스타일
-  - [ ] 타임라인 스타일
-  - [ ] 상세 패널 스타일
-  - [ ] 탭 스타일
-- [ ] JavaScript 로직
-  - [ ] `fetch('{{.JSONPath}}')` - JSON 로드
-  - [ ] `initApp()` - 초기화
-  - [ ] `renderStreamList()` - Stream 목록 렌더링
-  - [ ] `renderTimeline()` - D3.js 타임라인
-  - [ ] `getFrameColor()` - 프레임 타입별 색상
-  - [ ] `showFrameDetails()` - 상세 패널 업데이트
-  - [ ] 필터링 로직 (Stream ID, 프레임 타입)
-  - [ ] 텍스트 검색 로직
-- [ ] D3.js 차트
-  - [ ] SVG 생성
-  - [ ] X축/Y축 스케일
-  - [ ] Stream별 레인
-  - [ ] 프레임 박스 렌더링
-  - [ ] Zoom/Pan 기능
-  - [ ] 클릭 이벤트 핸들러
+- [x] HTML 기본 구조
+  - [x] `<!DOCTYPE html>`, `<html>`, `<head>`, `<body>`
+  - [x] D3.js CDN 로드
+  - [x] CSS 스타일 정의
+- [x] 레이아웃 구조
+  - [x] `.container` (flexbox)
+  - [x] `.sidebar` (Stream 목록)
+  - [x] `.main` (타임라인 + 상세)
+- [x] CSS 스타일
+  - [x] 사이드바 스타일
+  - [x] 필터 바 스타일
+  - [x] 타임라인 스타일
+  - [x] 상세 패널 스타일
+  - [x] 탭 스타일
+- [x] JavaScript 로직
+  - [x] `fetch('{{.JSONPath}}')` - JSON 로드
+  - [x] `initApp()` - 초기화
+  - [x] `renderStreamList()` - Stream 목록 렌더링
+  - [x] `renderTimeline()` - D3.js 타임라인
+  - [x] `getFrameColor()` - 프레임 타입별 색상
+  - [x] `showFrameDetails()` - 상세 패널 업데이트
+  - [x] 필터링 로직 (Stream ID, 프레임 타입)
+  - [x] 텍스트 검색 로직
+- [x] D3.js 차트
+  - [x] SVG 생성
+  - [x] X축/Y축 스케일
+  - [x] Stream별 레인
+  - [x] 프레임 박스 렌더링
+  - [x] Zoom/Pan 기능
+  - [x] 클릭 이벤트 핸들러
 
 ### internal/render/html_test.go
-- [ ] GenerateHTML 테스트
-- [ ] 템플릿 파싱 테스트
+- [x] GenerateHTML 테스트
+- [x] 템플릿 파싱 테스트
 
 **검증**:
 ```bash
@@ -675,12 +675,25 @@ coverage:
   - [x] 3E: TLS Decryption Infrastructure
   - [~] 3F: Full TLS Decryption (연기 → 향후 작업)
 - [x] Phase 4: 페이로드 파서 (7/7) ✅
-- [ ] Phase 5: Export/Render (0/4)
+- [x] Phase 5: Export/Render (4/4) ✅
+  - [x] JSON Export (SaveJSON, LoadJSON)
+  - [x] JSON Tests (5/5 passed, 93.8% coverage)
+  - [x] HTML Render (GenerateHTML, D3.js timeline)
+  - [x] HTML Tests (5/5 passed, 85% coverage)
 - [ ] Phase 6: CLI (0/1)
 - [ ] Phase 7: 테스트 (0/8)
 - [ ] Phase 8: 문서화 (0/5)
 
-**전체 진행률: 56%** (Phase 0-4 완료, 3F 연기)
+**전체 진행률: 68%** (Phase 0-5 완료, 3F 연기)
+
+**Phase 5 완료**:
+- ✅ JSON Export/Import (SaveJSON, LoadJSON)
+- ✅ HTML 렌더링 (GenerateHTML with embedded template)
+- ✅ D3.js 타임라인 시각화 (interactive timeline)
+- ✅ 스트림 목록 사이드바 (체크박스 필터링)
+- ✅ 상세 패널 (Headers, Payload, Raw 탭)
+- ✅ 10개 테스트 (모두 통과, 평균 89% 커버리지)
+- ✅ 629 lines of code
 
 **Phase 4 완료**:
 - ✅ PayloadParser 인터페이스

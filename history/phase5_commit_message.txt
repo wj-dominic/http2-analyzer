@@ -1,0 +1,105 @@
+feat: implement Phase 5 - JSON Export and HTML Render with D3.js visualization
+
+Implemented comprehensive export/render system for HTTP/2 analysis results with
+JSON serialization and interactive D3.js-based timeline visualization.
+
+JSON Export/Import:
+- SaveJSON: Serialize capture data to JSON with pretty-printing
+- LoadJSON: Deserialize JSON back to Capture structure
+- jsoniter library for 2-3x performance improvement over stdlib
+- Complete error handling and resource management
+- 5 tests passing (93.8% coverage)
+
+HTML Render System:
+- GenerateHTML: Create interactive HTML reports from JSON data
+- Embedded template support (//go:embed) for single-binary distribution
+- Relative path calculation for portability
+- Custom template support for extensibility
+- 5 tests passing (85.0% coverage)
+
+D3.js Timeline Visualization:
+- D3.js v7 based interactive timeline
+- Time scale: Timestamp → X-axis (millisecond precision)
+- Band scale: Stream ID → Y-axis (lanes)
+- Frame type color coding (10 types):
+  * HEADERS: Blue (#4285f4)
+  * DATA: Green (#34a853)
+  * SETTINGS: Orange (#fbbc04)
+  * RST_STREAM: Red (#ea4335)
+  * Plus 6 additional types
+- SVG-based rendering
+- Automatic axis generation and formatting
+
+Interactive UI (520-line HTML template):
+- Stream list sidebar:
+  * Checkbox filtering
+  * Method badges (GET, POST, etc.)
+  * Path and status display
+  * Real-time updates
+- D3.js timeline:
+  * Stream-based lanes (horizontal bands)
+  * Clickable frame boxes → details
+  * Hover effects
+- Details panel (3 tabs):
+  * Headers: Frame metadata + HTTP/2 header table
+  * Payload: Parsed HTML (Phase 4 integration)
+  * Raw: Hex dump viewer
+- Material Design color scheme
+- Flexbox layout
+- Responsive design
+
+Files Created:
+- internal/export/json.go (79 lines)
+  * SaveJSON, LoadJSON functions
+  * jsoniter integration
+- internal/export/json_test.go (240 lines)
+  * 5 tests (Save, Load, Round-trip, error handling)
+- internal/render/html.go (92 lines)
+  * GenerateHTML function
+  * RenderConfig struct
+  * Relative path calculation
+- internal/render/html_test.go (197 lines)
+  * 5 tests (basic generation, path handling, custom template)
+- internal/render/templates/report.html.tmpl (520 lines)
+  * 200+ lines CSS
+  * 300+ lines JavaScript
+  * D3.js integration
+- testdata/verify_export.go (108 lines)
+  * JSON export/import verification
+- testdata/verify_render.go (45 lines)
+  * HTML generation verification
+
+Tech Stack:
+- jsoniter: High-performance JSON processing
+- D3.js v7: Data visualization
+- Go html/template: Template engine
+- go:embed: Embedded resources
+
+Test Summary:
+- Total tests: 10/10 passing (100%)
+- Average coverage: 89.4%
+  * export: 93.8%
+  * render: 85.0%
+
+Browser Verification:
+- JSON loading successful
+- Stream list displayed
+- D3.js timeline rendered
+- Frame click events working
+- Tab switching functional
+- Checkbox filtering operational
+
+Code Statistics:
+- Total lines: 1,281
+- Total files: 7 (4 source + 3 test/verification)
+- Total tests: 10
+- Average coverage: 89.4%
+
+Design Decisions:
+1. jsoniter adoption: 2-3x faster than stdlib encoding/json
+2. Embedded templates: Single-binary deployment convenience
+3. Relative paths: Portability and deployment flexibility
+4. D3.js: Low-level control and extensibility
+
+Progress: 56% → 68%
+Next Phase: CLI implementation (extract, render, validate commands)

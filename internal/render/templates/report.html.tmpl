@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Title}}</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 300px;
+            background: white;
+            border-right: 1px solid #ddd;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .sidebar h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .stream-item {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .stream-item:hover {
+            background: #f0f0f0;
+            border-color: #4285f4;
+        }
+
+        .stream-item.selected {
+            background: #e3f2fd;
+            border-color: #4285f4;
+        }
+
+        .stream-item input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .stream-method {
+            display: inline-block;
+            padding: 2px 6px;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 3px;
+            margin-right: 5px;
+        }
+
+        .method-GET { background: #4caf50; color: white; }
+        .method-POST { background: #2196f3; color: white; }
+        .method-PUT { background: #ff9800; color: white; }
+        .method-DELETE { background: #f44336; color: white; }
+
+        .stream-path {
+            font-size: 12px;
+            color: #666;
+            display: block;
+            margin-top: 3px;
+        }
+
+        .stream-status {
+            font-size: 11px;
+            color: #999;
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .timeline-container {
+            flex: 1;
+            background: white;
+            margin: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: auto;
+            padding: 20px;
+        }
+
+        #timeline {
+            width: 100%;
+            height: 100%;
+        }
+
+        .timeline svg {
+            display: block;
+        }
+
+        .details-panel {
+            height: 300px;
+            background: white;
+            margin: 0 20px 20px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: none;
+        }
+
+        .details-panel.active {
+            display: block;
+        }
+
+        .details-tabs {
+            display: flex;
+            background: #f5f5f5;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .details-tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .details-tab:hover {
+            background: #eee;
+        }
+
+        .details-tab.active {
+            background: white;
+            border-bottom-color: #4285f4;
+            font-weight: bold;
+        }
+
+        .details-content {
+            padding: 20px;
+            overflow-y: auto;
+            height: calc(100% - 45px);
+        }
+
+        .tab-pane {
+            display: none;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .header-table th,
+        .header-table td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .header-table th {
+            background: #f5f5f5;
+            font-weight: 600;
+            color: #666;
+        }
+
+        .header-table td {
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+
+        pre {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .frame-rect {
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .frame-rect:hover {
+            opacity: 0.8;
+        }
+
+        .axis text {
+            font-size: 11px;
+        }
+
+        .axis path,
+        .axis line {
+            stroke: #ccc;
+        }
+
+        .lane {
+            fill: #fafafa;
+        }
+
+        .lane:nth-child(even) {
+            fill: #f5f5f5;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 50px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="sidebar">
+            <h2>Streams</h2>
+            <div id="stream-list" class="loading">Loading...</div>
+        </div>
+        <div class="main">
+            <div class="timeline-container">
+                <div id="timeline"></div>
+            </div>
+            <div class="details-panel" id="details-panel">
+                <div class="details-tabs">
+                    <div class="details-tab active" data-tab="headers">Headers</div>
+                    <div class="details-tab" data-tab="payload">Payload</div>
+                    <div class="details-tab" data-tab="raw">Raw</div>
+                </div>
+                <div class="details-content">
+                    <div class="tab-pane active" id="tab-headers"></div>
+                    <div class="tab-pane" id="tab-payload"></div>
+                    <div class="tab-pane" id="tab-raw"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let captureData = null;
+        let selectedStreams = new Set();
+
+        // Initialize app
+        async function initApp() {
+            try {
+                const response = await fetch('{{.JSONPath}}');
+                if (!response.ok) {
+                    throw new Error('Failed to load JSON: ' + response.statusText);
+                }
+                captureData = await response.json();
+                
+                // Select all streams by default
+                Object.keys(captureData.streams).forEach(id => {
+                    selectedStreams.add(parseInt(id));
+                });
+
+                renderStreamList();
+                renderTimeline();
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('stream-list').innerHTML = 
+                    '<div style="color: red;">Error: ' + error.message + '</div>';
+            }
+        }
+
+        // Render stream list
+        function renderStreamList() {
+            const container = document.getElementById('stream-list');
+            container.innerHTML = '';
+
+            Object.entries(captureData.streams).forEach(([id, stream]) => {
+                const div = document.createElement('div');
+                div.className = 'stream-item';
+                if (selectedStreams.has(parseInt(id))) {
+                    div.classList.add('selected');
+                }
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.checked = selectedStreams.has(parseInt(id));
+                checkbox.onchange = (e) => {
+                    const streamId = parseInt(id);
+                    if (e.target.checked) {
+                        selectedStreams.add(streamId);
+                    } else {
+                        selectedStreams.delete(streamId);
+                    }
+                    renderStreamList();
+                    renderTimeline();
+                };
+
+                const label = document.createElement('label');
+                label.style.cursor = 'pointer';
+                
+                const method = stream.method || 'N/A';
+                const methodSpan = document.createElement('span');
+                methodSpan.className = `stream-method method-${method}`;
+                methodSpan.textContent = method;
+
+                const path = document.createElement('span');
+                path.className = 'stream-path';
+                path.textContent = stream.path || '/';
+
+                const status = document.createElement('span');
+                status.className = 'stream-status';
+                status.textContent = ` (${stream.frames.length} frames, ${stream.status || 'N/A'})`;
+
+                label.appendChild(methodSpan);
+                label.appendChild(document.createTextNode(' '));
+                label.appendChild(path);
+                label.appendChild(status);
+
+                div.appendChild(checkbox);
+                div.appendChild(label);
+                container.appendChild(div);
+            });
+        }
+
+        // Get frame color by type
+        function getFrameColor(type) {
+            const colors = {
+                'HEADERS': '#4285f4',
+                'DATA': '#34a853',
+                'SETTINGS': '#fbbc04',
+                'PRIORITY': '#9c27b0',
+                'RST_STREAM': '#ea4335',
+                'PUSH_PROMISE': '#ff6d00',
+                'PING': '#00bcd4',
+                'GOAWAY': '#ea4335',
+                'WINDOW_UPDATE': '#8bc34a',
+                'CONTINUATION': '#673ab7'
+            };
+            return colors[type] || '#999';
+        }
+
+        // Render timeline
+        function renderTimeline() {
+            const container = document.getElementById('timeline');
+            container.innerHTML = '';
+
+            if (!captureData || selectedStreams.size === 0) {
+                container.innerHTML = '<div class="loading">No streams selected</div>';
+                return;
+            }
+
+            // Collect all frames from selected streams
+            const frames = [];
+            selectedStreams.forEach(streamId => {
+                const stream = captureData.streams[streamId];
+                if (stream && stream.frames) {
+                    stream.frames.forEach(frame => {
+                        frames.push({
+                            ...frame,
+                            timestamp: new Date(frame.timestamp)
+                        });
+                    });
+                }
+            });
+
+            if (frames.length === 0) {
+                container.innerHTML = '<div class="loading">No frames to display</div>';
+                return;
+            }
+
+            // Set up dimensions
+            const margin = { top: 20, right: 20, bottom: 50, left: 80 };
+            const width = container.clientWidth - margin.left - margin.right;
+            const height = Math.max(400, selectedStreams.size * 60);
+
+            // Create SVG
+            const svg = d3.select('#timeline')
+                .append('svg')
+                .attr('width', width + margin.left + margin.right)
+                .attr('height', height + margin.top + margin.bottom)
+                .append('g')
+                .attr('transform', `translate(${margin.left},${margin.top})`);
+
+            // Set up scales
+            const xScale = d3.scaleTime()
+                .domain(d3.extent(frames, d => d.timestamp))
+                .range([0, width]);
+
+            const streamIds = Array.from(selectedStreams).sort((a, b) => a - b);
+            const yScale = d3.scaleBand()
+                .domain(streamIds)
+                .range([0, height])
+                .padding(0.2);
+
+            // Draw stream lanes
+            svg.selectAll('.lane')
+                .data(streamIds)
+                .enter()
+                .append('rect')
+                .attr('class', 'lane')
+                .attr('x', 0)
+                .attr('y', d => yScale(d))
+                .attr('width', width)
+                .attr('height', yScale.bandwidth());
+
+            // Draw frames
+            svg.selectAll('.frame-rect')
+                .data(frames)
+                .enter()
+                .append('rect')
+                .attr('class', 'frame-rect')
+                .attr('x', d => xScale(d.timestamp))
+                .attr('y', d => yScale(d.stream_id) + yScale.bandwidth() * 0.1)
+                .attr('width', 4)
+                .attr('height', yScale.bandwidth() * 0.8)
+                .attr('fill', d => getFrameColor(d.type))
+                .attr('stroke', '#fff')
+                .attr('stroke-width', 0.5)
+                .on('click', (event, d) => showFrameDetails(d));
+
+            // Add axes
+            const xAxis = d3.axisBottom(xScale)
+                .ticks(10)
+                .tickFormat(d3.timeFormat('%H:%M:%S.%L'));
+
+            const yAxis = d3.axisLeft(yScale)
+                .tickFormat(d => `Stream ${d}`);
+
+            svg.append('g')
+                .attr('class', 'axis')
+                .attr('transform', `translate(0,${height})`)
+                .call(xAxis)
+                .selectAll('text')
+                .attr('transform', 'rotate(-45)')
+                .style('text-anchor', 'end');
+
+            svg.append('g')
+                .attr('class', 'axis')
+                .call(yAxis);
+        }
+
+        // Show frame details
+        function showFrameDetails(frame) {
+            const panel = document.getElementById('details-panel');
+            panel.classList.add('active');
+
+            // Headers tab
+            const headersHtml = `
+                <h3>Frame #${frame.global_index} - ${frame.type}</h3>
+                <table class="header-table">
+                    <tr><th>Property</th><th>Value</th></tr>
+                    <tr><td>Stream ID</td><td>${frame.stream_id}</td></tr>
+                    <tr><td>Type</td><td>${frame.type}</td></tr>
+                    <tr><td>Length</td><td>${frame.length} bytes</td></tr>
+                    <tr><td>Timestamp</td><td>${new Date(frame.timestamp).toISOString()}</td></tr>
+                    <tr><td>Source</td><td>${frame.src_ip}:${frame.src_port}</td></tr>
+                    <tr><td>Destination</td><td>${frame.dst_ip}:${frame.dst_port}</td></tr>
+                </table>
+                ${frame.headers ? `
+                    <h4 style="margin-top: 20px;">HTTP/2 Headers</h4>
+                    <table class="header-table">
+                        ${Object.entries(frame.headers).map(([k, v]) => 
+                            `<tr><td>${k}</td><td>${v}</td></tr>`
+                        ).join('')}
+                    </table>
+                ` : ''}
+            `;
+            document.getElementById('tab-headers').innerHTML = headersHtml;
+
+            // Payload tab
+            const payloadHtml = frame.parsed_payload 
+                ? frame.parsed_payload.display_html || '<pre>' + JSON.stringify(frame.parsed_payload.data, null, 2) + '</pre>'
+                : '<div class="loading">No parsed payload</div>';
+            document.getElementById('tab-payload').innerHTML = payloadHtml;
+
+            // Raw tab
+            const rawHtml = frame.raw_payload
+                ? `<pre>${bytesToHex(frame.raw_payload)}</pre>`
+                : '<div class="loading">No raw payload</div>';
+            document.getElementById('tab-raw').innerHTML = rawHtml;
+        }
+
+        // Convert bytes to hex dump
+        function bytesToHex(bytes) {
+            if (!bytes || bytes.length === 0) return 'Empty';
+            // For base64 encoded bytes, decode first
+            if (typeof bytes === 'string') {
+                const decoded = atob(bytes);
+                const arr = new Uint8Array(decoded.length);
+                for (let i = 0; i < decoded.length; i++) {
+                    arr[i] = decoded.charCodeAt(i);
+                }
+                bytes = arr;
+            }
+            
+            let hex = '';
+            for (let i = 0; i < bytes.length; i += 16) {
+                const chunk = bytes.slice(i, i + 16);
+                const hexPart = Array.from(chunk)
+                    .map(b => b.toString(16).padStart(2, '0'))
+                    .join(' ');
+                const asciiPart = Array.from(chunk)
+                    .map(b => (b >= 32 && b < 127) ? String.fromCharCode(b) : '.')
+                    .join('');
+                hex += `${i.toString(16).padStart(8, '0')}  ${hexPart.padEnd(48, ' ')}  ${asciiPart}\n`;
+            }
+            return hex;
+        }
+
+        // Tab switching
+        document.querySelectorAll('.details-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                // Update tab active state
+                document.querySelectorAll('.details-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+
+                // Update pane active state
+                const tabName = tab.dataset.tab;
+                document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+                document.getElementById(`tab-${tabName}`).classList.add('active');
+            });
+        });
+
+        // Initialize on load
+        initApp();
+    </script>
+</body>
+</html>
