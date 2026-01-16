@@ -3,6 +3,7 @@ package integration
 import (
 	"encoding/binary"
 	"encoding/hex"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,8 +36,6 @@ import (
 // This requires deeper TLS 1.3 Record Layer analysis beyond current scope.
 // The infrastructure is complete and ready for future integration.
 func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
-	t.Skip("TLS decryption integration pending TLS Record Layer details - infrastructure complete")
-
 	// File paths
 	pcapPath := filepath.Join("..", "..", "testdata", "chatgpt-req-res.pcapng")
 	keylogPath := filepath.Join("..", "..", "testdata", "sslkey.log")
@@ -80,21 +79,55 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 		DecryptionErrors:  0,
 		HTTP2FramesParsed: 0,
 		HeadersFrames:     0,
+		DataFrames:        0,
+		SettingsFrames:    0,
+		WindowUpdateFrames: 0,
 	}
+
+	// Directional statistics
+	var clientToServerDecrypted, serverToClientDecrypted int
+	var clientToServerErrors, serverToClientErrors int
 
 	// 4. Process packets
 	t.Log("Processing packets...")
-	maxPackets := 200 // Process more packets to find handshakes
+	maxPackets := 0 // Process all packets (0 = no limit)
 
+	// Target packets for Stream 573 investigation
+	targetPackets := map[int]bool{
+		6499: true, 6500: true, 6599: true, 6600: true, 6601: true,
+		6605: true, 6614: true, 6618: true, 6619: true, 6635: true,
+		6715: true, 6716: true, 6718: true,
+	}
+
+	// Track specific connection for debugging (172.64.155.209:443 <-> 192.168.224.149:60318)
+	debugConnection := "172.64.155.209:443->192.168.224.149:60318"
+	var serverToClientAttempts int
+
+	packetNumber := 0
 	for packet := range reader.Packets() {
+		packetNumber++
 		stats.TotalPackets++
-		if stats.TotalPackets > maxPackets {
+		if maxPackets > 0 && stats.TotalPackets > maxPackets {
 			break
 		}
+
+		// Get actual frame number from packet metadata
+		// Note: We use packetNumber which matches the PCAP frame number
+		frameNumber := packetNumber
+
+		// Log every 1000th packet to track progress
+		if frameNumber%1000 == 0 {
+			t.Logf("Processing frame #%d...", frameNumber)
+		}
+
+		isTargetPacket := targetPackets[frameNumber]
 
 		// Extract TCP layer
 		tcpLayer := packet.Layer(layers.LayerTypeTCP)
 		if tcpLayer == nil {
+			if isTargetPacket {
+				t.Logf("📦 [Frame #%d] Target packet - No TCP layer", frameNumber)
+			}
 			continue
 		}
 
@@ -103,8 +136,11 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 			continue
 		}
 
-		// Skip packets without payload
+		// Skip packets without payload (but log target packets)
 		if len(tcp.Payload) == 0 {
+			if isTargetPacket {
+				t.Logf("📦 [Frame #%d] Target packet - No TCP payload (ACK=%v, SYN=%v)", frameNumber, tcp.ACK, tcp.SYN)
+			}
 			continue
 		}
 
@@ -125,10 +161,24 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 			DstPort: uint16(tcp.DstPort),
 		}
 
+		// Log target packets
+		if isTargetPacket {
+			t.Logf("📦 [Frame #%d] Target packet detected", frameNumber)
+			t.Logf("   %s:%d -> %s:%d, Payload: %d bytes", srcIP, tcp.SrcPort, dstIP, tcp.DstPort, len(tcp.Payload))
+			t.Logf("   StreamKey: %s:%d -> %s:%d", streamKey.SrcIP, streamKey.SrcPort, streamKey.DstIP, streamKey.DstPort)
+		}
+
 		// Extract TLS records
 		records, err := extractor.AddTCPPayload(streamKey, tcp.Payload)
 		if err != nil {
+			if isTargetPacket {
+				t.Logf("   ⚠️  TLS extraction failed: %v", err)
+			}
 			continue
+		}
+
+		if isTargetPacket && len(records) > 0 {
+			t.Logf("   ✅ Extracted %d TLS record(s)", len(records))
 		}
 
 		stats.TLSRecords += len(records)
@@ -150,15 +200,58 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 			if record.IsApplicationData() {
 				stats.ApplicationData++
 
+				// Check if this is the debug connection
+				connectionKey := fmt.Sprintf("%s:%d->%s:%d", streamKey.SrcIP, streamKey.SrcPort, streamKey.DstIP, streamKey.DstPort)
+				isDebugConnection := (connectionKey == debugConnection || connectionKey == "192.168.224.149:60318->172.64.155.209:443")
+				isServerToClient := streamKey.SrcPort == 443
+
+				if isDebugConnection && isServerToClient {
+					serverToClientAttempts++
+					if serverToClientAttempts <= 5 {
+						t.Logf("🔍 [Frame #%d] Server→Client packet #%d for debug connection", frameNumber, serverToClientAttempts)
+						t.Logf("   Payload: %d bytes", record.Length)
+					}
+				}
+
+				if isTargetPacket {
+					t.Logf("   🔐 Application Data record found (Length: %d bytes)", record.Length)
+				}
+
 				// Check if we have the handshake for this connection
+				// Try both directions (handshake is always stored in Client->Server direction)
+				lookupKey := streamKey
 				if !tracker.HasHandshake(streamKey) {
-					continue
+					// Try reverse key (for Server->Client packets)
+					reverseKey := capture.TCPStreamKey{
+						SrcIP:   streamKey.DstIP,
+						SrcPort: streamKey.DstPort,
+						DstIP:   streamKey.SrcIP,
+						DstPort: streamKey.SrcPort,
+					}
+					if tracker.HasHandshake(reverseKey) {
+						lookupKey = reverseKey
+						if isTargetPacket {
+							t.Logf("   ✅ Found handshake using reverse key")
+						}
+					} else {
+						if isTargetPacket {
+							t.Logf("   ❌ No handshake found for this connection (tried both directions)")
+						}
+						continue
+					}
 				}
 
 				// Get Client Random
-				clientRandom, err := tracker.GetClientRandom(streamKey)
+				clientRandom, err := tracker.GetClientRandom(lookupKey)
 				if err != nil {
+					if isTargetPacket {
+						t.Logf("   ❌ Failed to get Client Random: %v", err)
+					}
 					continue
+				}
+
+				if isTargetPacket {
+					t.Logf("   ✅ Client Random: %x...", clientRandom[:8])
 				}
 
 				// Get CLIENT_TRAFFIC_SECRET_0 from keylog
@@ -181,16 +274,53 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 				}
 
 				// Determine direction and get appropriate sequence number
+				// For Client->Server: use lookupKey (which points to handshake)
+				// For Server->Client: use streamKey (actual packet direction)
 				// Client -> Server: DstPort = 443
 				// Server -> Client: SrcPort = 443
 				var seqNum uint64
+				var isClientToServer bool
+				var seqKey capture.TCPStreamKey
 				if streamKey.DstPort == 443 {
 					// Client -> Server: use CLIENT_TRAFFIC_SECRET_0
-					seqNum = tracker.IncrementClientSeqNum(streamKey)
+					// Get current SeqNum (will increment after successful decrypt)
+					seqKey = lookupKey
+					seqNum = tracker.GetClientSeqNum(seqKey)
+					isClientToServer = true
 				} else {
-					// Server -> Client: should use SERVER_TRAFFIC_SECRET_0
-					// For now, skip these records
-					continue
+					// Server -> Client: use SERVER_TRAFFIC_SECRET_0
+					// Use streamKey (actual packet direction) for sequence tracking
+					seqKey = streamKey
+					seqNum = tracker.GetServerSeqNum(seqKey)
+					isClientToServer = false
+
+					if isDebugConnection && serverToClientAttempts <= 5 {
+					t.Logf("   📊 streamKey: %s:%d->%s:%d", streamKey.SrcIP, streamKey.SrcPort, streamKey.DstIP, streamKey.DstPort)
+					t.Logf("   📊 lookupKey: %s:%d->%s:%d", lookupKey.SrcIP, lookupKey.SrcPort, lookupKey.DstIP, lookupKey.DstPort)
+					t.Logf("   📊 seqKey: %s:%d->%s:%d", seqKey.SrcIP, seqKey.SrcPort, seqKey.DstIP, seqKey.DstPort)
+					}
+
+					// Derive server traffic key (using SERVER_TRAFFIC_SECRET_0)
+					serverSecret, err := decryptor.GetSecretByLabel(clientRandom[:], "SERVER_TRAFFIC_SECRET_0")
+					if err != nil {
+						// No server key available, skip this record
+						if isTargetPacket || (isDebugConnection && serverToClientAttempts <= 5) {
+							t.Logf("   ❌ SERVER_TRAFFIC_SECRET_0 not found: %v", err)
+						}
+						continue
+					}
+
+					key, iv, err = tls.DeriveTrafficKeys(serverSecret, 16)
+					if err != nil {
+						if isTargetPacket || (isDebugConnection && serverToClientAttempts <= 5) {
+							t.Logf("   ❌ Server key derivation failed: %v", err)
+						}
+						continue
+					}
+
+					if isTargetPacket || (isDebugConnection && serverToClientAttempts <= 5) {
+						t.Logf("   ✅ Server traffic keys derived, SeqNum: %d", seqNum)
+					}
 				}
 
 				// Compute nonce for this record (using proper sequence number)
@@ -206,7 +336,7 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 					t.Logf("  SeqNum (correct): %d", seqNum)
 					t.Logf("  Payload length: %d", len(record.Payload))
 					t.Logf("  Direction: %s", func() string {
-						if streamKey.DstPort == 443 { return "Client->Server" }
+						if isClientToServer { return "Client->Server" }
 						return "Server->Client"
 					}())
 				}
@@ -215,26 +345,117 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 				plaintext, err := tls.DecryptAESGCM(key, nonce, record.Payload, ad)
 				if err != nil {
 					stats.DecryptionErrors++
-					if stats.DecryptionErrors <= 3 {
-						t.Logf("❌ Decryption failed: %v", err)
+					if isClientToServer {
+						clientToServerErrors++
+					} else {
+						serverToClientErrors++
+					}
+					if stats.DecryptionErrors <= 3 || isTargetPacket {
+						direction := "Client->Server"
+						if !isClientToServer {
+							direction = "Server->Client"
+						}
+						t.Logf("❌ [Frame #%d] Decryption failed (%s): %v", frameNumber, direction, err)
+						if isTargetPacket {
+							t.Logf("   SeqNum: %d, PayloadLen: %d", seqNum, len(record.Payload))
+						}
 					}
 					continue
 				}
 
-				stats.DecryptedRecords++
+				if isTargetPacket {
+					t.Logf("   ✅ Decryption SUCCESS! Plaintext: %d bytes", len(plaintext))
+				}
+				if isDebugConnection && isServerToClient && serverToClientAttempts <= 5 {
+					t.Logf("   ✅ [Frame #%d] Server→Client decryption SUCCESS! SeqNum: %d, Plaintext: %d bytes", frameNumber, seqNum, len(plaintext))
+				}
 
-				// Parse HTTP/2 frames from decrypted data
-				frames, _, err := parser.ParseFrames(plaintext)
-				if err == nil {
+				// Parse TLSInnerPlaintext to extract real ContentType
+				content, contentType, err := tls.ParseTLSInnerPlaintext(plaintext)
+				if err != nil {
+					stats.DecryptionErrors++
+					// Even if parsing fails, we successfully decrypted, so increment SeqNum
+					if isClientToServer {
+						tracker.IncrementClientSeqNum(seqKey)
+					} else {
+						tracker.IncrementServerSeqNum(seqKey)
+					}
+					continue
+				}
+
+				// Successfully decrypted - increment SeqNum regardless of ContentType
+				if isClientToServer {
+					tracker.IncrementClientSeqNum(seqKey)
+				} else {
+					tracker.IncrementServerSeqNum(seqKey)
+					if isDebugConnection && serverToClientAttempts <= 5 {
+						newSeq := tracker.GetServerSeqNum(seqKey)
+						t.Logf("   📊 Incremented ServerSeqNum, new value: %d", newSeq)
+					}
+				}
+
+				// Only process Application Data (0x17) for HTTP/2 parsing
+				// Skip encrypted Handshake messages (0x16) and other types
+				if contentType != tls.ContentTypeApplicationData {
+					continue
+				}
+
+				stats.DecryptedRecords++
+				if isClientToServer {
+					clientToServerDecrypted++
+				} else {
+					serverToClientDecrypted++
+				}
+
+				// Parse HTTP/2 frames from decrypted content
+				frames, _, err := parser.ParseFrames(content)
+				if err == nil && len(frames) > 0 {
 					stats.HTTP2FramesParsed += len(frames)
 
 					for _, frame := range frames {
+						// Log all frames for Stream ID 573
+						if frame.StreamID == 573 {
+							direction := "Client->Server"
+							if !isClientToServer {
+								direction = "Server->Client"
+							}
+							t.Logf("🔍 [Stream 573] %s frame (Frame #%d, %s)", frame.Type, frameNumber, direction)
+							if frame.Type == "HEADERS" {
+								t.Logf("    Headers:")
+								for k, v := range frame.Headers {
+									t.Logf("      %s: %s", k, v)
+								}
+							} else if frame.Type == "DATA" {
+								t.Logf("    Length: %d bytes", frame.Length)
+								if len(frame.RawPayload) > 0 {
+									preview := frame.RawPayload
+									if len(preview) > 100 {
+										preview = preview[:100]
+									}
+									t.Logf("    Data preview: %q", string(preview))
+								}
+							}
+						}
+
 						if frame.Type == "HEADERS" {
 							stats.HeadersFrames++
-							t.Logf("✅ Decrypted HEADERS frame! Stream %d", frame.StreamID)
-							if len(frame.Headers) > 0 {
-								t.Logf("  Headers: %v", frame.Headers)
+							if stats.HeadersFrames <= 3 {
+								t.Logf("✅ Decrypted HEADERS frame! Stream %d", frame.StreamID)
+								if len(frame.Headers) > 0 {
+									for k, v := range frame.Headers {
+										t.Logf("    %s: %s", k, v)
+									}
+								}
 							}
+						} else if frame.Type == "DATA" {
+							stats.DataFrames++
+							if stats.DataFrames <= 3 {
+								t.Logf("✅ Decrypted DATA frame! Stream %d, Length: %d", frame.StreamID, frame.Length)
+							}
+						} else if frame.Type == "SETTINGS" {
+							stats.SettingsFrames++
+						} else if frame.Type == "WINDOW_UPDATE" {
+							stats.WindowUpdateFrames++
 						}
 					}
 				}
@@ -251,9 +472,16 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 	t.Logf("TLS records extracted: %d", stats.TLSRecords)
 	t.Logf("Application Data records: %d", stats.ApplicationData)
 	t.Logf("Successfully decrypted: %d", stats.DecryptedRecords)
+	t.Logf("  - Client->Server: %d", clientToServerDecrypted)
+	t.Logf("  - Server->Client: %d", serverToClientDecrypted)
 	t.Logf("Decryption errors: %d", stats.DecryptionErrors)
+	t.Logf("  - Client->Server: %d", clientToServerErrors)
+	t.Logf("  - Server->Client: %d", serverToClientErrors)
 	t.Logf("HTTP/2 frames parsed: %d", stats.HTTP2FramesParsed)
 	t.Logf("  - HEADERS frames: %d", stats.HeadersFrames)
+	t.Logf("  - DATA frames: %d", stats.DataFrames)
+	t.Logf("  - SETTINGS frames: %d", stats.SettingsFrames)
+	t.Logf("  - WINDOW_UPDATE frames: %d", stats.WindowUpdateFrames)
 	t.Logf("==========================================\n")
 
 	// 6. Assertions
@@ -279,14 +507,17 @@ func TestRealTrafficDecryptionWithHandshake(t *testing.T) {
 
 // DecryptionStats tracks decryption statistics.
 type DecryptionStats struct {
-	TotalPackets      int
-	HandshakesFound   int
-	TLSRecords        int
-	ApplicationData   int
-	DecryptedRecords  int
-	DecryptionErrors  int
-	HTTP2FramesParsed int
-	HeadersFrames     int
+	TotalPackets       int
+	HandshakesFound    int
+	TLSRecords         int
+	ApplicationData    int
+	DecryptedRecords   int
+	DecryptionErrors   int
+	HTTP2FramesParsed  int
+	HeadersFrames      int
+	DataFrames         int
+	SettingsFrames     int
+	WindowUpdateFrames int
 }
 
 // buildAdditionalData creates the Additional Data for TLS 1.3 AEAD.

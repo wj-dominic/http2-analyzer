@@ -99,8 +99,24 @@ func (t *ConnectionTracker) GetConnectionInfo(key TCPStreamKey) (*ConnectionInfo
 	return &connCopy, nil
 }
 
+// GetClientSeqNum returns the current client sequence number without incrementing.
+func (t *ConnectionTracker) GetClientSeqNum(key TCPStreamKey) uint64 {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	keyStr := key.String()
+	conn, exists := t.connections[keyStr]
+	
+	if !exists {
+		return 0
+	}
+
+	return conn.ClientSeqNum
+}
+
 // IncrementClientSeqNum increments the client sequence number for a connection.
 // This is used to track the TLS record sequence number for Client -> Server traffic.
+// Returns the value BEFORE increment (the one that should be used for current record).
 func (t *ConnectionTracker) IncrementClientSeqNum(key TCPStreamKey) uint64 {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -120,6 +136,21 @@ func (t *ConnectionTracker) IncrementClientSeqNum(key TCPStreamKey) uint64 {
 	seqNum := conn.ClientSeqNum
 	conn.ClientSeqNum++
 	return seqNum
+}
+
+// GetServerSeqNum returns the current server sequence number without incrementing.
+func (t *ConnectionTracker) GetServerSeqNum(key TCPStreamKey) uint64 {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	keyStr := key.String()
+	conn, exists := t.connections[keyStr]
+	
+	if !exists {
+		return 0
+	}
+
+	return conn.ServerSeqNum
 }
 
 // IncrementServerSeqNum increments the server sequence number for a connection.
